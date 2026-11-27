@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conversor de Consultas Serasa → XLSX</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--card:#161b22;--tx:#e6edf3;--mut:#8b949e;--bd:#30363d;--pri:#2f6feb;--err:#ff7b72}
+:root[data-theme=light]{color-scheme:light;--bg:#f6f7fb;--card:#fff;--tx:#14171f;--mut:#6b7280;--bd:#e3e6ee;--pri:#0b3d91;--err:#c62828}
+button:hover{border-color:var(--pri)}
+:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+.top{display:flex;align-items:flex-start;gap:12px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,Segoe UI,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px}
+h1{font-size:20px;margin:0 0 4px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:20px;margin-top:16px}
+textarea{width:100%;height:150px;border:1px solid var(--bd);border-radius:8px;padding:10px;background:var(--bg);color:var(--tx);font:13px monospace;resize:vertical}
+button{border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit}
+button.p{background:var(--pri);color:#fff;border-color:var(--pri)}
+button.d{color:var(--err)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.sp{flex:1}
+.mut{color:var(--mut);font-size:12px}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th{text-align:left;color:var(--mut);font-weight:500;padding:8px;border-bottom:1px solid var(--bd)}
+td{padding:4px;border-bottom:1px solid var(--bd)}
+td input{width:100%;border:1px solid transparent;background:transparent;color:var(--tx);padding:6px;border-radius:6px;font:inherit}
+td input:focus{border-color:var(--pri);outline:none;background:var(--bg)}
+.warn input{background:rgba(220,150,0,.15)}
+.chk input{background:rgba(40,120,255,.14)}
+.badge{background:var(--bg);border:1px solid var(--bd);border-radius:99px;padding:2px 10px;font-size:12px}
+</style>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%232f6feb'/><rect x='14' y='14' width='36' height='36' rx='4' fill='none' stroke='white' stroke-width='4'/><path d='M14 26h36M14 38h36M26 14v36' stroke='white' stroke-width='3.5'/></svg>">
+</head>
+<body>
+<main>
+<div class="top"><div><h1>Conversor de consultas Serasa → XLSX</h1>
+<div class="mut">Tudo roda no seu computador. Nenhum dado é enviado para servidor.</div></div><span class="sp"></span><button id="th" title="Alternar tema">☀ Tema claro</button></div>
+
+<div class="card">
+<b>1. Cole o texto da tela de consultas do Serasa</b>
+<div class="mut">Na página das consultas: Ctrl+A, Ctrl+C e cole aqui (Ctrl+V). Pode colar de várias páginas em sequência. O Serasa exige login, então um link sozinho não funciona: o texto precisa vir da sua aba logada.</div>
+<textarea id="in" placeholder="Cole aqui..."></textarea>
+<div class="row">
+<button class="p" id="go">Extrair consultas</button>
+<button id="pb">Colar da área de transferência</button>
+<label class="mut"><input type="checkbox" id="auto" checked> Extrair automaticamente ao colar</label>
+<button id="clr" class="d">Limpar tudo</button>
+</div>
+<details class="mut" style="margin-top:12px"><summary>Atalho de 1 clique no Serasa (favorito)</summary>
+<p>Arraste este botão para a barra de favoritos: <a id="bm" href="#" style="color:var(--pri)">Copiar consultas</a>. Na página das consultas do Serasa, clique no favorito (ele copia o texto da página) e depois use “Colar da área de transferência” aqui.</p></details>
+</div>
+</div>
+
+<div class="card">
+<div class="row" style="margin-top:0">
+<b>2. Confira</b><span class="badge" id="cnt">0 consultas</span>
+<span class="sp"></span>
+<label><input type="checkbox" id="bank"> Apenas bancos e instituições financeiras</label>
+</div>
+<table>
+<thead><tr><th style="width:40px">#</th><th>Nome da Empresa</th><th style="width:190px">CNPJ</th><th style="width:130px">Data</th><th style="width:40px"></th></tr></thead>
+<tbody id="tb"></tbody>
+</table>
+<div class="mut" id="msg"></div>
+<div class="row">
+<button class="p" id="xl">Baixar XLSX (importar no sistema)</button>
+<button id="csv">Baixar CSV</button>
+<button id="add">+ Adicionar linha</button>
+<button id="cp">Copiar linhas</button>
+</div>
+<div class="row"><span class="mut">Dicionário de bancos: <b id="dn">0</b> salvos neste computador</span><span class="sp"></span>
+<button id="de">Exportar dicionário</button><button id="di">Importar dicionário</button>
+<input type="file" id="df" accept=".json" hidden></div>
+<div class="row"><span class="mut">Lista oficial do Banco Central (portal dadosabertos.bcb.gov.br, conjunto “Relação de Instituições em Funcionamento no País”): baixe o arquivo (JSON, CSV ou XLSX) e importe uma vez.</span><span class="sp"></span>
+<button id="bi">Importar lista do BCB</button><input type="file" id="bf" accept=".json,.csv,.txt,.xlsx,.xls" hidden></div>
+</div>
+</main>
+
+<script>
+const CNPJ=/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/;
+const MES={jan:1,fev:2,mar:3,abr:4,mai:5,jun:6,jul:7,ago:8,set:9,out:10,nov:11,dez:12};
+const DSRC='\\b(\\d{1,2})[\\/.\\-](\\d{1,2})[\\/.\\-](\\d{4})\\b|\\b(\\d{4})-(\\d{2})-(\\d{2})\\b|\\b(\\d{1,2})\\s+(?:de\\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*\\.?\\s+(?:de\\s+)?(\\d{4})\\b';
+const mkDate=(d,m,y)=>{d=+d;m=+m;y=+y;return d<1||d>31||m<1||m>12||y<1990||y>2100?null:String(d).padStart(2,'0')+'/'+String(m).padStart(2,'0')+'/'+y};
+function getDate(l){const re=new RegExp(DSRC,'ig');let m,r;while((m=re.exec(l))){r=m[1]?mkDate(m[1],m[2],m[3]):m[4]?mkDate(m[6],m[5],m[4]):mkDate(m[7],MES[m[8].toLowerCase()],m[9]);if(r)return r}return null}
+const hasDate=l=>!!getDate(l), stripDates=l=>l.replace(new RegExp(DSRC,'ig'),' ');
+const countDates=t=>t.split(/\r?\n/).reduce((a,l)=>a+(hasDate(l)?1:0),0);
+const validDate=v=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v||'');if(!m||!mkDate(m[1],m[2],m[3]))return false;const d=new Date(+m[3],m[2]-1,+m[1]);return d.getDate()===+m[1]&&d.getMonth()===m[2]-1};
+// pareamento em ordem (nome<->data, CNPJ<->data): minimiza a distância total, funciona com data antes OU depois do nome e não desloca o resto da lista quando falta uma data
+function align(A,B,maxd){
+  const SK=maxd+2,n=A.length,m=B.length,f=Array.from({length:n+1},()=>new Array(m+1).fill(0)),pv=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=n;i>=0;i--)for(let j=m;j>=0;j--){
+    if(i===n&&j===m)continue;
+    let best=Infinity,mv=0;
+    if(i<n&&j<m){const d=Math.abs(A[i]-B[j]);if(d<=maxd){best=d+(B[j]<A[i]?.1:0)+f[i+1][j+1];mv=3}}
+    if(i<n&&SK+f[i+1][j]<best){best=SK+f[i+1][j];mv=1}
+    if(j<m&&SK+f[i][j+1]<best){best=SK+f[i][j+1];mv=2}
+    f[i][j]=best;pv[i][j]=mv;
+  }
+  const out=[];let i=0,j=0;
+  while(i<n||j<m){const mv=pv[i][j];if(mv===3){out.push([i,j]);i++;j++}else if(mv===1)i++;else j++}
+  return out;
+}
+const LABEL=/^(cnpj|data|consulta|empresa|detalhes|segmento|tipo|origem|total|p[aá]gina|ver |voltar)/i;
+const BANKRE=/BANCO|BANK|CREDITO|CRÉDITO|FINANC|S\.?C\.?F\.?I|COOPERATIVA|SICOOB|SICREDI|CAIXA ECON|FINTECH|PAGAMENTO|INVESTIMENTO|BMP|CARTOES|CARTÕES|SEGURADORA|CONSORCIO|CONSÓRCIO|LEASING|FIDC|BRADESCO|ITAU|ITAÚ|SANTANDER|NUBANK|NU PAGAMENTOS|OMNI|AGORACRED/i;
+let rows=[],note='';
+const norm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+let dic={'AGORACRED SA SOCIEDADE DE CREDITO FINANCIAMENTO E INVESTIMENTO':'36.321.990/0001-07','OMNI S A SOCIEDADE DE CREDITO FINANCIAMENTO E INVESTIMENTO':'92.228.410/0001-02'};
+try{dic={...dic,...JSON.parse(localStorage.getItem('dicCnpj')||'{}')}}catch(e){}
+const saveDic=()=>{try{localStorage.setItem('dicCnpj',JSON.stringify(dic))}catch(e){}$('dn').textContent=Object.keys(dic).length+' seus + '+dicB.length+' do BCB'};
+const validCnpj=c=>{c=(c||'').replace(/\D/g,'');if(c.length!==14||/^(\d)\1+$/.test(c))return false;const f=n=>{let t=0,w=n-7;for(let i=0;i<n;i++){t+=+c[i]*w--;if(w<2)w=9}const r=t%11;return r<2?0:11-r};return f(12)===+c[12]&&f(13)===+c[13]};
+const learn=r=>{if(r.name&&validCnpj(r.cnpj)){dic[norm(r.name)]=r.cnpj;saveDic()}};
+const STOP=new Set('S A SA SOCIEDADE DE DO DA DOS DAS E LTDA ME EPP EIRELI CIA COMPANHIA'.split(' '));
+const key2=n=>norm(n).split(' ').filter(t=>t&&!STOP.has(t)).sort().join(' ');
+let dicB=[],idxB={};
+try{dicB=JSON.parse(localStorage.getItem('dicBcb')||'[]')}catch(e){}
+function buildB(){idxB={};dicB.forEach(([n,c])=>{const k=key2(n);if(k&&!idxB[k])idxB[k]=[n,c]})}
+function matchB(name){
+  const k=key2(name);if(!k)return null;
+  if(idxB[k])return{n:idxB[k][0],c:idxB[k][1],s:'e'};
+  const A=new Set(k.split(' '));let best=null,bs=0;
+  for(const key in idxB){const B=key.split(' ');let i=0;B.forEach(t=>A.has(t)&&i++);const sc=i/(A.size+B.length-i);if(sc>bs){bs=sc;best=idxB[key]}}
+  return bs>=0.75?{n:best[0],c:best[1],s:'f'}:null;
+}
+const fullCnpj=b=>{const f=t=>{let a=0,w=t.length-7;for(const ch of t){a+=+ch*w--;if(w<2)w=9}const r=a%11;return r<2?0:11-r};const x=f(b),y=f(b+x);return b+x+y};
+function fill(){rows.forEach(r=>{
+  if(validCnpj(r.cnpj))return;
+  const c=dic[norm(r.name)];if(c){r.cnpj=c;r.src='';return}
+  const m=matchB(r.name);if(m){r.cnpj=m.c;r.src=m.s;r.hint=m.n}
+})}
+function csvRows(t){
+  const first=t.split('\n',5).join('\n');
+  const d=[';','\t',','].map(x=>[x,first.split(x).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const out=[];let row=[],cur='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===d){row.push(cur);cur=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(cur);out.push(row);row=[];cur=''}
+    else cur+=ch}
+  if(cur||row.length){row.push(cur);out.push(row)}
+  return out;
+}
+function importBcb(M){
+  const hi=M.findIndex(r=>r.some(c=>/cnpj/i.test(c))&&r.some(c=>/raz|nome/i.test(c)));
+  if(hi<0)throw new Error('cabeçalho');
+  const H=M[hi].map(c=>String(c||'')), ci=H.findIndex(c=>/cnpj/i.test(c));
+  const nn=H.map((c,i)=>/raz|nome/i.test(c)&&!/respons|contato|ouvid|diret|munic|cidade|bairro|segmento/i.test(c)?i:-1).filter(i=>i>=0);
+  const seen=new Set(dicB.map(x=>x[0]+x[1]));let add=0;
+  M.slice(hi+1).forEach(r=>{
+    const d=String(r[ci]||'').replace(/\D/g,'');
+    let full;
+    if(d.length===14)full=d;else if(d&&d.length<=8)full=fullCnpj(d.padStart(8,'0')+'0001');else return;
+    if(!validCnpj(full))return;
+    nn.forEach(i=>{const n=String(r[i]||'').trim(),k=n+full;if(n.length>3&&!seen.has(k)){seen.add(k);dicB.push([n,fmtCnpj(full)]);add++}});
+  });
+  try{localStorage.setItem('dicBcb',JSON.stringify(dicB))}catch(e){alert('Lista grande demais para salvar no navegador.')}
+  buildB();saveDic();render();
+  return add;
+}
+function parseNames(L){
+  const nm=[], dl=[];
+  L.forEach((l,i)=>{
+    if(hasDate(l))dl.push(i);
+    if(!isCand(l))return;
+    const caps=l===l.toUpperCase()&&/[A-Z]{3}/.test(l);
+    if(dic[norm(l)]||(caps&&(/\s/.test(l)||BANKRE.test(l)||matchB(l))))nm.push(i);
+  });
+  const used=new Set(), res=[], pr={};
+  align(nm,dl,8).forEach(([a,b])=>{pr[a]=b;used.add(b)});
+  nm.forEach((i,k)=>res.push({name:L[i].toUpperCase(),cnpj:'',date:pr[k]===undefined?'':getDate(L[dl[pr[k]]]),_i:i}));
+  // toda data sem consulta vira uma linha para conferir (nada se perde)
+  dl.forEach((j,b)=>{
+    if(used.has(b))return;
+    let g='';
+    for(let q=j-1;q>=Math.max(0,j-3);q--){if(isCand(L[q])&&!nm.includes(q)){g=L[q].toUpperCase();break}}
+    res.push({name:g,cnpj:'',date:getDate(L[j]),guess:true,_i:j});
+  });
+  return res.sort((x,y)=>x._i-y._i).map(({_i,...r})=>r);
+}
+const $=id=>document.getElementById(id);
+const maskCnpj=v=>{const d=v.replace(/\D/g,'').slice(0,14);let o=d.slice(0,2);if(d.length>2)o+='.'+d.slice(2,5);if(d.length>5)o+='.'+d.slice(5,8);if(d.length>8)o+='/'+d.slice(8,12);if(d.length>12)o+='-'+d.slice(12);return o};
+const maskDate=v=>{const d=v.replace(/\D/g,'').slice(0,8);let o=d.slice(0,2);if(d.length>2)o+='/'+d.slice(2,4);if(d.length>4)o+='/'+d.slice(4);return o};
+function applyMask(inp,fn){
+  const n=inp.value.slice(0,inp.selectionStart).replace(/\D/g,'').length;
+  inp.value=fn(inp.value);
+  let c=0,p=0;if(n>0){for(;p<inp.value.length;p++){if(/\d/.test(inp.value[p]))c++;if(c===n){p++;break}}}
+  inp.setSelectionRange(p,p);
+}
+
+const fmtCnpj=d=>{d=d.replace(/\D/g,'');return d.length===14?d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'):d};
+const isCand=l=>l&&!hasDate(l)&&!CNPJ.test(l)&&!LABEL.test(l)&&l.length>3&&!/^[\d\W]+$/.test(l);
+
+// Formato do Serasa: linha só com a data, e na linha seguinte o nome da empresa (+ "Score desbloqueado")
+const MESH=/^(janeiro|fevereiro|mar[cç]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+\d{4}$/i, QTD=/^\d+\s+consultas?$/i;
+const cleanName=l=>l.replace(/\s*\bscore\s+(des)?bloqueado\s*$/i,'').replace(/\s+/g,' ').trim().toUpperCase();
+function parseSerasa(L){
+  const out=[];
+  L.forEach((l,i)=>{
+    const d=getDate(l);if(!d||stripDates(l).replace(/[\s|:\-–•]/g,'').length)return;
+    const n=L[i+1];
+    out.push({name:n&&!hasDate(n)&&!MESH.test(n)&&!QTD.test(n)?cleanName(n):'',cnpj:'',date:d});
+  });
+  return out.filter(r=>r.name).length>=Math.ceil(out.length/2)?out:[];
+}
+function parse(text){
+  const L=text.split(/\r?\n/).map(s=>s.replace(/\t/g,' | ').trim()).filter(Boolean);
+  const sr=parseSerasa(L);if(sr.length)return sr;
+  const ci=[];L.forEach((l,i)=>{if(CNPJ.test(l))ci.push(i)});
+  if(!ci.length)return parseNames(L);
+  const used=new Set(), out=ci.map(i=>({i,cnpj:fmtCnpj(L[i].match(CNPJ)[0]),name:'',date:''}));
+  // inline (mesma linha)
+  out.forEach(r=>{
+    const l=L[r.i], d=getDate(l);
+    if(d){r.date=d;}
+    const c=stripDates(l.replace(CNPJ,'')).replace(/CNPJ:?/ig,'').replace(/[|;,]+/g,' ').replace(/\s+-\s+/g,' ').replace(/\s+/g,' ').trim();
+    if(c.length>3&&!LABEL.test(c)){r.name=c;}
+  });
+  // datas soltas -> CNPJs ainda sem data, pareando em ordem
+  const free=out.filter(r=>!r.date), dl=[];
+  L.forEach((l,i)=>{if(!CNPJ.test(l)&&hasDate(l))dl.push(i)});
+  align(free.map(r=>r.i),dl,5).forEach(([x,y])=>{free[x].date=getDate(L[dl[y]]);used.add(dl[y])});
+  // nomes: linha anterior ainda livre, senão posterior
+  out.forEach((r,k)=>{
+    if(r.name)return;
+    const prev=k?out[k-1].i:-1,next=k<out.length-1?out[k+1].i:L.length;
+    for(let j=r.i-1;j>prev&&r.i-j<=4;j--){if(!used.has(j)&&isCand(L[j])){r.name=L[j];used.add(j);return}}
+    for(let j=r.i+1;j<next&&j-r.i<=4;j++){if(!used.has(j)&&isCand(L[j])){r.name=L[j];used.add(j);return}}
+  });
+  return out.map(({name,cnpj,date})=>({name:name.toUpperCase(),cnpj,date}));
+}
+
+function visible(){return $('bank').checked?rows.filter(r=>BANKRE.test(r.name)):rows}
+function render(){
+  fill();
+  const v=visible();
+  $('cnt').textContent=v.length+' consulta'+(v.length===1?'':'s');
+  $('tb').innerHTML='';
+  v.forEach((r,n)=>{
+    const tr=document.createElement('tr');
+    if(!r.name||!validDate(r.date)||r.guess||!validCnpj(r.cnpj))tr.className='warn';
+    else if(r.src){tr.className='chk';tr.title='CNPJ vindo da lista do BCB ('+r.hint+')'+(r.src==='f'?': nome apenas parecido, confira!':': matriz presumida, confira se for o caso')}
+    tr.innerHTML='<td class="mut">'+(n+1)+'</td>';
+    ['name','cnpj','date'].forEach(k=>{
+      const td=document.createElement('td'),i=document.createElement('input');
+      i.value=r[k];
+      if(k==='cnpj'){i.inputMode='numeric';i.maxLength=18;i.placeholder='00.000.000/0000-00'}
+      if(k==='date'){i.inputMode='numeric';i.maxLength=10;i.placeholder='dd/mm/aaaa'}
+      i.oninput=()=>{if(k==='cnpj')applyMask(i,maskCnpj);if(k==='date')applyMask(i,maskDate);r[k]=i.value};
+      i.onchange=()=>{if(k==='name')r.guess=false;if(k==='cnpj'){r.cnpj=maskCnpj(i.value);r.src='';learn(r)}render()};
+      td.appendChild(i);tr.appendChild(td);
+    });
+    const td=document.createElement('td'),b=document.createElement('button');
+    b.textContent='✕';b.className='d';b.onclick=()=>{rows.splice(rows.indexOf(r),1);render()};
+    td.appendChild(b);tr.appendChild(td);$('tb').appendChild(tr);
+  });
+  const bc=v.filter(r=>r.src).length, m=v.filter(r=>!validCnpj(r.cnpj)).length, w=v.filter(r=>!r.name||!validDate(r.date)).length;
+  $('msg').textContent=note+' '+(v.filter(r=>r.guess).length?v.filter(r=>r.guess).length+' linha(s) vieram de uma data sem nome claro (amarelo): confira o nome. ':'')+(m?m+' sem CNPJ válido (amarelo): abra a consulta no Serasa, digite o CNPJ aqui e ele fica salvo para os próximos clientes. ':'')+(w?w+' com nome ou data faltando/inválida. ':'')+(bc?bc+' preenchido(s) pela lista do BCB (azul): confira, principalmente os de nome parecido. Ao confirmar/digitar o CNPJ ele passa para o seu dicionário.':'');
+}
+
+$('go').onclick=()=>{
+  const txt=$('in').value, nd=countDates(txt);
+  const p=parse(txt), key=r=>norm(r.name)+'|'+r.date, have={};
+  rows.forEach(r=>{const k=key(r);have[k]=(have[k]||0)+1});
+  let add=0,skip=0;
+  p.forEach(r=>{learn(r);const k=key(r);if(have[k]>0){have[k]--;skip++}else{rows.push(r);add++}});
+  if(!p.length){$('msg').textContent='Nada reconhecido no texto colado.';return}
+  note='Texto com '+nd+' data(s): '+p.length+' consulta(s) lida(s), '+add+' adicionada(s)'+(skip?', '+skip+' ignorada(s) por já existirem (colagem repetida)':'')+'.';
+  $('in').value='';render();
+};
+$('bank').onchange=render;
+$('clr').onclick=()=>{rows=[];note='';$('in').value='';render()};
+
+const data=()=>visible().map(r=>({Empresa:r.name,CNPJ:r.cnpj,Data:r.date}));
+$('xl').onclick=()=>{
+  if(visible().some(r=>!validCnpj(r.cnpj))&&!confirm('Há linhas sem CNPJ válido. Exportar mesmo assim?'))return;
+  if(!window.XLSX)return alert('Biblioteca XLSX não carregou. Verifique a internet.');
+  const ws=XLSX.utils.json_to_sheet(data(),{header:['Empresa','CNPJ','Data']});
+  ws['!cols']=[{wch:60},{wch:20},{wch:12}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Consultas');
+  XLSX.writeFile(wb,'consultas_'+new Date().toISOString().slice(0,10)+'.xlsx');
+};
+$('csv').onclick=()=>{
+  const c='Empresa;CNPJ;Data\n'+data().map(r=>[r.Empresa,r.CNPJ,r.Data].join(';')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+c],{type:'text/csv'}));
+  a.download='consultas.csv';a.click();
+};
+$('cp').onclick=()=>{
+  navigator.clipboard.writeText(data().map(r=>[r.Empresa,r.CNPJ,r.Data].join('\t')).join('\n'));
+  $('msg').textContent='Linhas copiadas (Empresa, CNPJ, Data separados por tab).';
+};
+$('de').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(dic,null,1)],{type:'application/json'}));a.download='dicionario-bancos.json';a.click()};
+$('di').onclick=()=>$('df').click();
+$('df').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());Object.entries(j).forEach(([k,v])=>{if(validCnpj(v))dic[norm(k)]=v});saveDic();render()}catch(x){alert('Arquivo inválido')}e.target.value=''};
+$('bi').onclick=()=>$('bf').click();
+$('bf').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    let M;const ext=f.name.split('.').pop().toLowerCase();
+    if(ext==='json'){let j=JSON.parse(await f.text());if(!Array.isArray(j))j=j.value||j.data||Object.values(j).find(Array.isArray)||[];
+      const ks=[...new Set(j.flatMap(o=>Object.keys(o)))];M=[ks,...j.map(o=>ks.map(k=>o[k]))]}
+    else if(ext==='csv'||ext==='txt'){const b=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(b);if(t.includes('\ufffd'))t=new TextDecoder('windows-1252').decode(b);M=csvRows(t)}
+    else{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});M=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false})}
+    const n=importBcb(M);$('msg').textContent=n+' nomes importados da lista do BCB.';
+  }catch(x){alert('Não consegui ler o arquivo. Ele precisa ter colunas de CNPJ e de nome/razão social.')}
+};
+$('in').addEventListener('paste',()=>{if($('auto').checked)setTimeout(()=>$('go').click(),0)});
+$('pb').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t.trim())return $('msg').textContent='A área de transferência está vazia.';$('in').value+=(($('in').value?'\n':'')+t);$('go').click()}catch(e){$('msg').textContent='O navegador bloqueou a leitura da área de transferência. Clique na caixa e use Ctrl+V.'}};
+$('add').onclick=()=>{rows.push({name:'',cnpj:'',date:''});render();const t=document.querySelectorAll('#tb tr:last-child input');if(t[0])t[0].focus()};
+const setTheme=t=>{document.documentElement.dataset.theme=t;$('th').textContent=t==='light'?'🌙 Tema escuro':'☀ Tema claro';try{localStorage.setItem('tema',t)}catch(e){}};
+let tema='dark';try{tema=localStorage.getItem('tema')||'dark'}catch(e){}
+setTheme(tema);$('th').onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
+$('bm').href="javascript:(async()=>{const t=document.body.innerText;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}alert('Texto da página copiado ('+t.length+' caracteres). Volte ao conversor e cole.')})()";
+$('bm').onclick=e=>{e.preventDefault();alert('Não clique aqui: arraste este botão para a barra de favoritos e use-o na página do Serasa.')};
+buildB();saveDic();render();
+</script>
+</body>
+</html>
